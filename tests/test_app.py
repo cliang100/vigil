@@ -13,11 +13,11 @@ NEW = {"name": "new", "type": "tcp", "host": "127.0.0.1", "port": 1}
 
 
 @pytest.fixture
-async def app(tmp_path):
+async def app(database_url):
     app = create_app(
         Settings(
             config_path=None,
-            database_url=f"sqlite+aiosqlite:///{tmp_path}/app.db",
+            database_url=database_url,
             api_key="secret-key",
             run_checks=False,
             title="Acme status",
@@ -80,10 +80,8 @@ async def test_status_page_and_json_show_uptime_and_incidents(app, api):
     assert [c["ok"] for c in checks] == [False, True]
 
 
-async def test_empty_status_page_explains_how_to_add_monitors(tmp_path):
-    app = create_app(
-        Settings(database_url=f"sqlite+aiosqlite:///{tmp_path}/e.db", run_checks=False)
-    )
+async def test_empty_status_page_explains_how_to_add_monitors(database_url):
+    app = create_app(Settings(database_url=database_url, run_checks=False))
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
@@ -96,10 +94,8 @@ async def test_write_api_needs_the_key(api):
     assert (await api.post("/api/monitors", json=NEW, headers=bad)).status_code == 401
 
 
-async def test_write_api_is_off_without_a_configured_key(tmp_path):
-    app = create_app(
-        Settings(database_url=f"sqlite+aiosqlite:///{tmp_path}/k.db", run_checks=False)
-    )
+async def test_write_api_is_off_without_a_configured_key(database_url):
+    app = create_app(Settings(database_url=database_url, run_checks=False))
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
