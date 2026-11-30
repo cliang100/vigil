@@ -1,0 +1,41 @@
+{
+  "title": "Vigil",
+  "uid": "vigil",
+  "schemaVersion": 39,
+  "time": { "from": "now-6h", "to": "now" },
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Open incidents",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 5 },
+      "datasource": { "uid": "prometheus" },
+      "targets": [{ "expr": "vigil_open_incidents" }],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }, { "color": "red", "value": 1 }] }
+        }
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "Up / down",
+      "gridPos": { "x": 6, "y": 0, "w": 18, "h": 10 },
+      "datasource": { "uid": "prometheus" },
+      "targets": [{ "expr": "vigil_up", "legendFormat": "{{monitor}}" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [{ "type": "value", "options": { "0": { "text": "down", "color": "red" }, "1": { "text": "up", "color": "green" } } }]
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Latency (ms)",
+      "gridPos": { "x": 0, "y": 10, "w": 24, "h": 9 },
+      "datasource": { "uid": "prometheus" },
+      "targets": [{ "expr": "vigil_latency_ms", "legendFormat": "{{monitor}}" }],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    }
+  ]
+}
