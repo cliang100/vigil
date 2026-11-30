@@ -1,0 +1,40 @@
+# Copy to monitors.yaml and edit. ${VAR} is replaced with the environment variable,
+# so webhook URLs and tokens never have to live in this file.
+
+monitors:
+  - name: Example site
+    type: http
+    url: https://example.com
+    contains: Example Domain     # fail if the page stops saying this
+    interval: 60                 # seconds between checks (default 60)
+
+  - name: GitHub API
+    type: http
+    url: https://api.github.com/zen
+    expect_status: 200
+    timeout: 5
+
+  - name: Cloudflare DNS
+    type: tcp
+    host: 1.1.1.1
+    port: 53
+
+  - name: example.com certificate
+    type: tls
+    host: example.com
+    min_days: 14                 # fail when the certificate expires within 14 days
+    interval: 3600
+
+  - name: Always failing (demo)
+    type: http
+    url: https://example.com/this-page-does-not-exist
+    fail_after: 2                # open an incident after 2 failures in a row (default 3)
+
+# Uncomment to get alerts when an incident opens and when it resolves.
+# alerts:
+#   - type: slack
+#     url: ${SLACK_WEBHOOK_URL}
+#   - type: discord
+#     url: ${DISCORD_WEBHOOK_URL}
+#   - type: webhook          # JSON: {event, monitor, cause, at, text}
+#     url: ${ALERT_WEBHOOK_URL}
