@@ -1,0 +1,129 @@
+from datetime import timedelta
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from vigil.app import Settings, create_app
+from vigil.config import Config, TcpMonitor
+from vigil.db import Check, Incident, Monitor, now
+
+KEY = {"Authorization": "Bearer secret-key"}
+NEW = {"name": "new", "type": "tcp", "host": "127.0.0.1", "port": 1}
+
+
+@pytest.fixture
+async def app(tmp_path):
+    app = create_app(
+        Settings(
+            config_path=None,
+            database_url=f"sqlite+aiosqlite:///{tmp_path}/app.db",
+            api_key="secret-key",
+            run_checks=False,
+            title="Acme status",
+            config=Config(monitors=[TcpMonitor(name="db", host="db.test", port=5432)]),
+        )
+    )
+    async with app.router.lifespan_context(app):
+        yield app
+
+
+@pytest.fixture
+async def api(app):
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+        yield c
+
+
+async def seed(app, name: str, results: list[bool], incident: bool = False):
+    async with app.state.sessions() as s, s.begin():
+        monitor = await s.scalar(select(Monitor).where(Monitor.name == name))
+        for i, ok in enumerate(results):
+            at = now() - timedelta(minutes=len(results) - i)
+            s.add(
+                Check(
+                    monitor_id=monitor.id,
+                    at=at,
+                    ok=ok,
+                    latency_ms=20 + i,
+                    error=None if ok else "Connection failed",
+                )
+            )
+        if incident:
+            s.add(
+                Incident(
+                    monitor_id=monitor.id,
+                    opened_at=now() - timedelta(minutes=2),
+                    cause="Connection failed",
+                )
+            )
+
+
+async def test_status_page_and_json_show_uptime_and_incidents(app, api):
+    await seed(app, "db", [True, True, True, False], incident=True)
+    page = await api.get("/")
+    assert page.status_code == 200
+    assert "Acme status" in page.text and "1 of 1 monitors down" in page.text
+    assert "Ongoing" in page.text
+
+    [db] = (await api.get("/api/status")).json()
+    assert db["target"] == "db.test:5432"
+    assert db["uptime"]["24h"] == 75.0
+    assert db["up"] is False and db["last_error"] == "Connection failed"
+    assert len(db["bar"]) == 48
+    # The four checks all land in the last slot or two; one failed, so it isn't all green.
+    assert {"partial", "down"} & set(db["bar"])
+
+    open_incidents = (await api.get("/api/incidents", params={"open": True})).json()
+    assert [i["monitor"] for i in open_incidents] == ["db"]
+    checks = (await api.get("/api/monitors/db/checks", params={"limit": 2})).json()
+    assert [c["ok"] for c in checks] == [False, True]
+
+
+async def test_empty_status_page_explains_how_to_add_monitors(tmp_path):
+    app = create_app(
+        Settings(database_url=f"sqlite+aiosqlite:///{tmp_path}/e.db", run_checks=False)
+    )
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
+            assert "No monitors yet" in (await api.get("/")).text
+
+
+async def test_write_api_needs_the_key(api):
+    assert (await api.post("/api/monitors", json=NEW)).status_code == 401
+    bad = {"Authorization": "Bearer nope"}
+    assert (await api.post("/api/monitors", json=NEW, headers=bad)).status_code == 401
+
+
+async def test_write_api_is_off_without_a_configured_key(tmp_path):
+    app = create_app(
+        Settings(database_url=f"sqlite+aiosqlite:///{tmp_path}/k.db", run_checks=False)
+    )
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
+            assert (await api.post("/api/monitors", json=NEW, headers=KEY)).status_code == 403
+
+
+async def test_add_pause_resume_and_delete_monitors(api):
+    added = await api.post("/api/monitors", json=NEW, headers=KEY)
+    assert added.status_code == 201 and added.json()["interval"] == 60
+    assert (await api.post("/api/monitors", json=NEW, headers=KEY)).status_code == 409
+    invalid = {**NEW, "name": "x", "port": 70000}
+    assert (await api.post("/api/monitors", json=invalid, headers=KEY)).status_code == 422
+
+    assert (await api.post("/api/monitors/new/pause", headers=KEY)).json()["paused"] is True
+    names = {m["name"]: m for m in (await api.get("/api/status")).json()}
+    assert names["new"]["paused"] is True
+    assert (await api.post("/api/monitors/new/resume", headers=KEY)).json()["paused"] is False
+
+    assert (await api.delete("/api/monitors/db", headers=KEY)).status_code == 409
+    assert (await api.delete("/api/monitors/new", headers=KEY)).status_code == 204
+    assert (await api.get("/api/monitors/new/checks")).status_code == 404
+
+
+async def test_health_and_metrics(api):
+    assert (await api.get("/healthz")).json() == {"ok": True}
+    metrics = await api.get("/metrics")
+    assert "vigil_open_incidents" in metrics.text
