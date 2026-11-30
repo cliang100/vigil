@@ -85,18 +85,25 @@ class Config(BaseModel):
         return self
 
 
-def expand_env(text: str) -> str:
-    """Replaces ${VAR} with its value, so webhook URLs and tokens stay out of the file."""
-
-    def sub(match: re.Match[str]) -> str:
-        value = os.environ.get(match[1])
-        if value is None:
-            raise ValueError(f"environment variable {match[1]} is not set")
+def expand_env(value):
+    """Replaces ${VAR} in every string value, so webhook URLs and tokens stay out of the file."""
+    if isinstance(value, dict):
+        return {k: expand_env(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [expand_env(v) for v in value]
+    if not isinstance(value, str):
         return value
 
-    return ENV_VAR.sub(sub, text)
+    def sub(match: re.Match[str]) -> str:
+        found = os.environ.get(match[1])
+        if found is None:
+            raise ValueError(f"environment variable {match[1]} is not set")
+        return found
+
+    return ENV_VAR.sub(sub, value)
 
 
 def load_config(path: str | Path) -> Config:
-    raw = yaml.safe_load(expand_env(Path(path).read_text())) or {}
+    # Expand after parsing, so ${VAR} in a comment is left alone.
+    raw = expand_env(yaml.safe_load(Path(path).read_text()) or {})
     return Config.model_validate(raw)

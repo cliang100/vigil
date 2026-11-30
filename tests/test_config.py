@@ -16,6 +16,7 @@ def test_loads_each_monitor_type_with_defaults(tmp_path, monkeypatch):
         write(
             tmp_path,
             """
+# Secrets look like ${LIKE_THIS} and are read from the environment.
 monitors:
   - name: api
     type: http
