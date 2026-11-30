@@ -36,8 +36,8 @@ docker compose --profile observability up -d
 Without Docker (uses SQLite):
 
 ```bash
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
-VIGIL_CONFIG=monitors.example.yaml .venv/bin/uvicorn vigil.app:create_app --factory
+python -m venv venv && venv/bin/pip install -r requirements.txt
+VIGIL_CONFIG=monitors.example.yaml venv/bin/uvicorn vigil.app:create_app --factory
 ```
 
 ## Configuration
@@ -146,10 +146,10 @@ Design choices:
 ## Development
 
 ```bash
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest            # SQLite
-TEST_DATABASE_URL=postgresql+asyncpg://postgres:pass@localhost/postgres .venv/bin/pytest
-.venv/bin/ruff check . && .venv/bin/ruff format --check .
+venv/bin/pip install -r requirements-dev.txt
+venv/bin/pytest            # SQLite
+TEST_DATABASE_URL=postgresql+asyncpg://postgres:pass@localhost/postgres venv/bin/pytest
+venv/bin/ruff check . && venv/bin/ruff format --check .
 ```
 
 CI runs lint, the test suite on both SQLite and Postgres, and a Docker build on every push.
