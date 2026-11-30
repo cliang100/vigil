@@ -2,17 +2,10 @@ import asyncio
 import calendar
 
 import httpx
-import pytest
 import respx
 
 from vigil.checks import check_http, check_tcp, days_left
 from vigil.config import HttpMonitor, TcpMonitor
-
-
-@pytest.fixture
-async def client():
-    async with httpx.AsyncClient() as c:
-        yield c
 
 
 @respx.mock
