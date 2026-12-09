@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import httpx
@@ -65,12 +66,17 @@ async def test_status_page_and_json_show_uptime_and_incidents(app, api):
     assert page.status_code == 200
     assert "Acme status" in page.text and "1 of 1 monitors down" in page.text
     assert "Ongoing" in page.text
+    assert page.text.count('class="seg"') == 90
+    assert 'href="/monitors/db"' in page.text
+    assert '<span class="badge-text">Down</span>' in page.text
 
     [db] = (await api.get("/api/status")).json()
     assert db["target"] == "db.test:5432"
     assert db["uptime"]["24h"] == 75.0
     assert db["up"] is False and db["last_error"] == "Connection failed"
     assert len(db["bar"]) == 48
+    assert db["state"] == "outage"
+    assert len(db["history"]) == 90 and db["history"][-1]["state"] == "outage"
     # The four checks all land in the last slot or two; one failed, so it isn't all green.
     assert {"partial", "down"} & set(db["bar"])
 
@@ -123,6 +129,12 @@ async def test_health_and_metrics(api):
     assert (await api.get("/healthz")).json() == {"ok": True}
     metrics = await api.get("/metrics")
     assert "vigil_open_incidents" in metrics.text
+
+
+async def test_status_page_makes_no_third_party_requests(app, api):
+    await seed(app, "db", [True])
+    page = (await api.get("/")).text
+    assert re.findall(r'(?:src|href)="(?:https?:)?//', page) == []
 
 
 async def test_fonts_are_served_locally(api):

@@ -54,3 +54,25 @@ with `light-dark()`; contrast ratios were computed, not eyeballed (every text co
 subset, five woff2 files, 100 KB total) are under `vigil/static/fonts/`, served by a new
 `/static` mount. Plex was picked over a system stack because the numbers need a tabular mono that
 looks the same on every OS, and over Inter because the plan bans it as a default.
+
+### 4. Status page rebuild: done
+
+- History bar: 90 segments of 16 minutes (the last 24 hours), not 90 days. Check results are
+  pruned after 30 days by default and the seed has a week, so a daily bar would be two-thirds
+  empty. `stats.history()` builds it from the rows `summarize` already fetched plus one query for
+  incidents overlapping the window. Segments sit on a fixed 16-minute grid, so they don't shift
+  on every reload.
+- Segment colors follow the incident engine, not raw check ratios: an incident overlapping the
+  window is an outage, failed checks without an incident are degraded, all passing is
+  operational. A monitor checked less often than every 16 minutes (the hourly TLS check) would
+  otherwise show mostly "no data", so a check carries over empty segments for 1.5 intervals.
+- `/api/status` gained two fields, `state` and `history`; nothing was removed or renamed, so the
+  old 48-slot `bar` and `latencies` are still there for existing consumers.
+- Monitor states: operational, degraded (last check failed, no incident yet), outage (open
+  incident), maintenance (paused), unknown (never checked). Shown as icon plus word everywhere.
+- Banner headline and sentence come from `stats.overview()`.
+- Hover or keyboard focus on a segment shows window, uptime, check count and incidents. Each bar
+  is one tab stop; arrow keys, Home and End move along it (roving tabindex in `vigil.js`).
+- On phones the bar shows the last 30 segments (8 hours) so each is wide enough to tap.
+- Theme: `light-dark()` tokens follow the OS; the header button cycles auto, light, dark and
+  saves the choice in `localStorage`. An inline script in `<head>` applies it before paint.

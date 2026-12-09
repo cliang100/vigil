@@ -4,7 +4,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -17,14 +17,30 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from vigil.config import Config, MonitorSpec, load_config
-from vigil.db import Check, Incident, Monitor, connect, create_tables, utc
+from vigil.db import Check, Incident, Monitor, connect, create_tables, now, utc
 from vigil.metrics import forget
 from vigil.notify import duration
 from vigil.scheduler import Scheduler, set_paused, sync_config
-from vigil.stats import summarize
+from vigil.stats import HISTORY_WIDTH, overview, summarize
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
+
+
+def pct(value: float | None) -> str:
+    if value is None:
+        return "\u2013"
+    return "100%" if value == 100 else f"{value:.2f}%"
+
+
+templates.env.filters.update(pct=pct, duration=duration)
+
+
+def by_day(incidents: list[dict]) -> list[tuple[date, list[dict]]]:
+    days: dict[date, list[dict]] = {}
+    for i in incidents:
+        days.setdefault(i["opened_at"].date(), []).append(i)
+    return list(days.items())
 
 
 @dataclass
@@ -116,20 +132,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/", response_class=HTMLResponse)
     async def status_page(request: Request):
         monitors = await summaries(request)
-        history = await incidents(request, open_only=False, limit=20)
-        for i in history:
-            end = i["resolved_at"] or datetime.now(i["opened_at"].tzinfo)
-            i["lasted"] = duration(end - i["opened_at"])
-        known = [m for m in monitors if m.up is not None and not m.paused]
+        ongoing = await incidents(request, open_only=True, limit=500)
+        resolved = [i for i in await incidents(request, False, 50) if i["resolved_at"]]
+        t = now()
+        for i in ongoing + resolved:
+            i["lasted"] = (i["resolved_at"] or t) - i["opened_at"]
         return templates.TemplateResponse(
             request,
             "status.html",
             {
                 "title": settings.title,
+                "now": t,
                 "monitors": monitors,
-                "incidents": history,
-                "all_up": all(m.up for m in known),
-                "down_count": sum(1 for m in known if not m.up),
+                "overview": overview(monitors),
+                "segment_minutes": int(HISTORY_WIDTH.total_seconds() // 60),
+                "open_incidents": ongoing,
+                "history": by_day(resolved),
             },
         )
 

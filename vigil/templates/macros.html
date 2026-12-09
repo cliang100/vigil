@@ -1,0 +1,15 @@
+{% set labels = {
+  "operational": "Operational",
+  "degraded": "Degraded",
+  "outage": "Down",
+  "maintenance": "Paused",
+  "unknown": "No data",
+} %}
+
+{% macro badge(state) -%}
+<span class="badge" data-state="{{ state }}"><svg class="icon" aria-hidden="true"><use href="#i-{{ state }}"/></svg><span class="badge-text">{{ labels[state] }}</span></span>
+{%- endmacro %}
+
+{% macro when(dt, fmt="%b %d, %H:%M") -%}
+<time datetime="{{ dt.isoformat() }}">{{ dt.strftime(fmt) }}</time>
+{%- endmacro %}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ title }}{% endblock %}</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/vigil.css">
+  {% block head %}{% endblock %}
+  <script>
+    try {
+      const theme = localStorage.getItem("vigil-theme");
+      if (theme) document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-operational" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.8 8.3l2.1 2.1 4.3-4.6" fill="none" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-degraded" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M8 4.2v4.6" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="11.6" r="1.1" fill="var(--surface)"/></symbol>
+  <symbol id="i-outage" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-maintenance" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M6.3 5v6M9.7 5v6" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-unknown" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.4"/></symbol>
+</svg>
+<div class="page">
+  <header class="top">
+    <a class="site" href="/">{{ title }}</a>
+    <button class="theme" type="button" hidden aria-live="polite">Theme: auto</button>
+  </header>
+  <main>
+    {% block main %}{% endblock %}
+  </main>
+  <footer class="foot">
+    {% block foot %}{% endblock %}
+    <span>Times in UTC</span>
+    <a href="/api/status">JSON API</a>
+    <a href="/metrics">Prometheus metrics</a>
+  </footer>
+</div>
+<script src="/static/vigil.js" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
