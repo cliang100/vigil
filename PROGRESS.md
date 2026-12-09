@@ -76,3 +76,22 @@ looks the same on every OS, and over Inter because the plan bans it as a default
 - On phones the bar shows the last 30 segments (8 hours) so each is wide enough to tap.
 - Theme: `light-dark()` tokens follow the OS; the header button cycles auto, light, dark and
   saves the choice in `localStorage`. An inline script in `<head>` applies it before paint.
+
+### 5. Monitor detail: done
+
+`/monitors/{name}` (the route takes a path, so names containing `/` work): state, target and
+check settings in words, a callout with the error while down or failing, uptime 24h/7d/30d,
+p50/p95 over 24 hours, the response-time chart, this monitor's history bar, recent failures and
+its incidents. Every monitor name on the status page links to it. Unknown names get a 404 page.
+
+- The chart is inline SVG rendered on the server from the same `checks` rows the
+  `/api/monitors/{name}/checks` endpoint serves, rather than fetched by script: it then works
+  with JavaScript off and needs no second copy of the drawing code. `vigil/chart.py` reduces
+  the day to 288 five-minute averages of passing checks (one point per check is noise at 900 px),
+  splits the line where there's no data, shades incidents, marks failed checks along the bottom
+  and draws p50/p95. All geometry is in percent, so the SVG stretches with
+  `preserveAspectRatio="none"` and `vector-effect: non-scaling-stroke`, while axis labels are HTML
+  and don't stretch.
+- Recent failures fold repeats of the same error into one line ("HTTP 503, 23 checks,
+  07:06-07:28") with `stats.failure_runs()`.
+- p50/p95 come from `statistics.quantiles`; no numpy.

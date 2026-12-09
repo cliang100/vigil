@@ -4,7 +4,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -16,12 +16,13 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from vigil import chart
 from vigil.config import Config, MonitorSpec, load_config
 from vigil.db import Check, Incident, Monitor, connect, create_tables, now, utc
 from vigil.metrics import forget
 from vigil.notify import duration
 from vigil.scheduler import Scheduler, set_paused, sync_config
-from vigil.stats import HISTORY_WIDTH, overview, summarize
+from vigil.stats import HISTORY_WIDTH, failure_runs, overview, percentiles, summarize
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -33,7 +34,11 @@ def pct(value: float | None) -> str:
     return "100%" if value == 100 else f"{value:.2f}%"
 
 
-templates.env.filters.update(pct=pct, duration=duration)
+def ms(value: float | None) -> str:
+    return "\u2013" if value is None else chart.ms(value)
+
+
+templates.env.filters.update(pct=pct, ms=ms, duration=duration)
 
 
 def by_day(incidents: list[dict]) -> list[tuple[date, list[dict]]]:
@@ -107,7 +112,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             monitors = (await s.scalars(select(Monitor).order_by(Monitor.name))).all()
             return [await summarize(s, m) for m in monitors]
 
-    async def incidents(request: Request, open_only: bool, limit: int):
+    async def incidents(
+        request: Request, open_only: bool, limit: int, monitor_id: int | None = None
+    ):
         query = (
             select(Incident, Monitor.name)
             .join(Monitor)
@@ -116,6 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         if open_only:
             query = query.where(Incident.resolved_at.is_(None))
+        if monitor_id is not None:
+            query = query.where(Incident.monitor_id == monitor_id)
         async with request.app.state.sessions() as s:
             rows = (await s.execute(query)).all()
         return [
@@ -148,6 +157,56 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "segment_minutes": int(HISTORY_WIDTH.total_seconds() // 60),
                 "open_incidents": ongoing,
                 "history": by_day(resolved),
+            },
+        )
+
+    @app.get("/monitors/{name:path}", response_class=HTMLResponse)
+    async def monitor_page(request: Request, name: str):
+        t = now()
+        start = t - timedelta(days=1)
+        async with request.app.state.sessions() as s:
+            monitor = await s.scalar(select(Monitor).where(Monitor.name == name))
+            if monitor is None:
+                return templates.TemplateResponse(
+                    request, "not_found.html", {"title": settings.title, "name": name}, 404
+                )
+            summary = await summarize(s, monitor)
+            day = (
+                await s.execute(
+                    select(Check.at, Check.ok, Check.latency_ms)
+                    .where(Check.monitor_id == monitor.id, Check.at >= start)
+                    .order_by(Check.at)
+                )
+            ).all()
+            failures = (
+                await s.execute(
+                    select(Check.at, Check.error)
+                    .where(Check.monitor_id == monitor.id, Check.ok.is_(False))
+                    .order_by(Check.at.desc())
+                    .limit(500)
+                )
+            ).all()
+        history = await incidents(request, False, 50, monitor_id=monitor.id)
+        for i in history:
+            i["lasted"] = (i["resolved_at"] or t) - i["opened_at"]
+        spec = monitor.parsed
+        p = percentiles([lat for _, ok, lat in day if ok and lat is not None])
+        p50, p95 = p or (None, None)
+        windows = [(i["opened_at"], i["resolved_at"]) for i in history]
+        return templates.TemplateResponse(
+            request,
+            "monitor.html",
+            {
+                "title": settings.title,
+                "now": t,
+                "m": summary,
+                "spec": spec,
+                "segment_minutes": int(HISTORY_WIDTH.total_seconds() // 60),
+                "p50": p50,
+                "p95": p95,
+                "chart": chart.latency_chart(day, windows, start, t, p50, p95),
+                "failures": failure_runs(failures, timedelta(seconds=spec.interval))[:20],
+                "incidents": history,
             },
         )
 

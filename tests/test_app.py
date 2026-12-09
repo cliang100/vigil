@@ -140,3 +140,29 @@ async def test_status_page_makes_no_third_party_requests(app, api):
 async def test_fonts_are_served_locally(api):
     font = await api.get("/static/fonts/ibm-plex-sans-latin-400-normal.woff2")
     assert font.status_code == 200 and font.headers["content-type"] == "font/woff2"
+
+
+async def test_monitor_page_shows_latency_failures_and_incidents(app, api):
+    await seed(app, "db", [True, True, False, False, False], incident=True)
+    page = await api.get("/monitors/db")
+    assert page.status_code == 200
+    assert "<h1>db</h1>" in page.text
+    assert "TCP db.test:5432" in page.text
+    assert 'class="series"' in page.text  # the latency line
+    assert "p50 20.5 ms" in page.text  # the passing checks took 20 and 21 ms
+    # Three failures in a row with the same error fold into one line.
+    assert '<td class="num">3</td>' in page.text
+    assert "Connection failed" in page.text and "so far" in page.text
+
+
+async def test_monitor_page_for_a_new_monitor_has_empty_states(api):
+    page = await api.get("/monitors/db")
+    assert page.status_code == 200
+    assert "No passing checks in the last 24 hours" in page.text
+    assert "No failed checks on record" in page.text
+
+
+async def test_monitor_page_for_an_unknown_monitor_is_404(api):
+    page = await api.get("/monitors/nope")
+    assert page.status_code == 404
+    assert "No monitor named" in page.text

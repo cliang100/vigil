@@ -7,14 +7,6 @@
 
 {% block title %}{{ overview.headline if monitors else "No monitors" }} · {{ title }}{% endblock %}
 
-{% macro segment(seg, last) -%}
-<span class="seg" data-state="{{ seg.state or 'none' }}" role="listitem" tabindex="{{ 0 if last else -1 }}"><span class="tip"><strong>{{ seg.start.strftime("%b %d, %H:%M") }}&ndash;{{ seg.end.strftime("%H:%M") }}</strong>
-{%- if seg.checks %}<span>{{ seg.uptime|pct }} uptime &middot; {{ seg.checks }} check{{ "s" if seg.checks != 1 }}{% if seg.failed %}, {{ seg.failed }} failed{% endif %}</span>
-{%- elif seg.state %}<span>No check in this window; the previous one still applies</span>
-{%- else %}<span>No checks</span>{% endif %}
-<span>{{ seg.incidents or "No" }} incident{{ "s" if seg.incidents != 1 }}</span></span></span>
-{%- endmacro %}
-
 {% block main %}
   {% if not monitors %}
   <section class="panel empty">
@@ -45,7 +37,7 @@
           {{ ui.badge(m.state) }}
         </div>
         <div class="bar" role="list" aria-label="{{ m.name }}, last 24 hours">
-          {%- for seg in m.history %}{{ segment(seg, loop.last) }}{% endfor -%}
+          {%- for seg in m.history %}{{ ui.segment(seg, loop.last) }}{% endfor -%}
         </div>
         <div class="monitor-foot">
           <span class="ago"><span class="wide">24 hours ago</span><span class="narrow">8 hours ago</span></span>

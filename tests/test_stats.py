@@ -1,13 +1,17 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from vigil.db import Check
 from vigil.stats import (
     HISTORY_SLOTS,
     HISTORY_WIDTH,
     Summary,
+    failure_runs,
     history,
     history_end,
     overview,
+    percentiles,
     state,
 )
 
@@ -108,3 +112,29 @@ def test_overview_headlines():
 
     assert overview([*up, summary("d", "degraded")]).state == "degraded"
     assert overview([summary("n", "unknown")]).state == "unknown"
+
+
+def test_percentiles():
+    assert percentiles([]) is None
+    assert percentiles([42.0]) == (42.0, 42.0)
+    assert percentiles([float(v) for v in range(1, 101)]) == pytest.approx((50.5, 95.05), abs=0.1)
+
+
+def test_failure_runs_fold_repeated_errors():
+    t = END
+    failures = [
+        (t, "HTTP 503"),
+        (t - MINUTE, "HTTP 503"),
+        (t - 2 * MINUTE, "HTTP 503"),
+        (t - 3 * MINUTE, "Timed out after 10s"),
+        (t - 60 * MINUTE, "Timed out after 10s"),  # same error, but an hour earlier
+        (t - 61 * MINUTE, None),
+    ]
+    runs = failure_runs(failures, MINUTE)
+    assert [(r.error, r.count) for r in runs] == [
+        ("HTTP 503", 3),
+        ("Timed out after 10s", 1),
+        ("Timed out after 10s", 1),
+        ("Failed", 1),
+    ]
+    assert (runs[0].first, runs[0].last) == (t - 2 * MINUTE, t)

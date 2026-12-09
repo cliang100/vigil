@@ -13,3 +13,11 @@
 {% macro when(dt, fmt="%b %d, %H:%M") -%}
 <time datetime="{{ dt.isoformat() }}">{{ dt.strftime(fmt) }}</time>
 {%- endmacro %}
+
+{% macro segment(seg, last) -%}
+<span class="seg" data-state="{{ seg.state or 'none' }}" role="listitem" tabindex="{{ 0 if last else -1 }}"><span class="tip"><strong>{{ seg.start.strftime("%b %d, %H:%M") }}&ndash;{{ seg.end.strftime("%H:%M") }}</strong>
+{%- if seg.checks %}<span>{{ seg.uptime|pct }} uptime &middot; {{ seg.checks }} check{{ "s" if seg.checks != 1 }}{% if seg.failed %}, {{ seg.failed }} failed{% endif %}</span>
+{%- elif seg.state %}<span>No check in this window; the previous one still applies</span>
+{%- else %}<span>No checks</span>{% endif %}
+<span>{{ seg.incidents or "No" }} incident{{ "s" if seg.incidents != 1 }}</span></span></span>
+{%- endmacro %}

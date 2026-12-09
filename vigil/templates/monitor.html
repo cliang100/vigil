@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui %}
+
+{% block title %}{{ m.name }}: {{ ui.labels[m.state] }} · {{ title }}{% endblock %}
+
+{% block main %}
+  <nav class="crumbs"><a href="/">&larr; All monitors</a></nav>
+
+  <section class="detail-head" data-state="{{ m.state }}">
+    <div class="title-row">
+      <h1>{{ m.name }}</h1>
+      {{ ui.badge(m.state) }}
+    </div>
+    <p class="target">{{ m.type|upper }} {{ m.target }}</p>
+    <p class="hint">
+      Checked every {{ spec.interval }} s with a {{ '%g'|format(spec.timeout) }} s timeout.
+      An incident opens after {{ spec.fail_after }} failure{{ "s" if spec.fail_after != 1 }} in a row and resolves after {{ spec.recover_after }} pass{{ "es" if spec.recover_after != 1 }}.
+      {% if m.paused %}Paused: no checks are running.{% endif %}
+    </p>
+  </section>
+
+  {% if m.open_incident %}
+  <p class="callout" data-state="outage">
+    <svg class="icon" aria-hidden="true"><use href="#i-outage"/></svg>
+    <span>Down since {{ ui.when(m.open_incident, "%H:%M") }} UTC ({{ (now - m.open_incident)|duration }}){% if m.last_error %}: <code>{{ m.last_error }}</code>{% endif %}</span>
+  </p>
+  {% elif m.last_error %}
+  <p class="callout" data-state="degraded">
+    <svg class="icon" aria-hidden="true"><use href="#i-degraded"/></svg>
+    <span>Last check failed: <code>{{ m.last_error }}</code></span>
+  </p>
+  {% endif %}
+
+  <dl class="panel stats">
+    {% for label, value in m.uptime.items() %}
+    <div><dt>Uptime {{ label }}</dt><dd>{{ value|pct }}</dd></div>
+    {% endfor %}
+    <div><dt>p50, 24h</dt><dd>{{ p50|ms }}</dd></div>
+    <div><dt>p95, 24h</dt><dd>{{ p95|ms }}</dd></div>
+    <div><dt>Last check</dt><dd>{% if m.last_checked %}{{ ui.when(m.last_checked, "%H:%M:%S") }}{% else %}&ndash;{% endif %}</dd></div>
+  </dl>
+
+  <section class="section" aria-labelledby="latency-title">
+    <div class="section-head">
+      <h2 id="latency-title">Response time</h2>
+      <span class="hint">Last 24 hours, 5-minute average of passing checks</span>
+    </div>
+    <figure class="panel chart">
+      {% if chart.lines %}
+      <div class="plot" role="img" aria-label="Response time over the last 24 hours. p50 {{ p50|ms }}, p95 {{ p95|ms }}{% if chart.incidents %}, {{ chart.incidents|length }} incident{{ 's' if chart.incidents|length != 1 }} shaded{% endif %}.">
+        {% for top, label in chart.y_ticks %}<span class="y-label" style="top: {{ top }}%">{{ label }}</span>{% endfor %}
+        {% for left, label in chart.x_ticks %}<span class="x-label" style="left: {{ left }}%">{{ label }}</span>{% endfor %}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {% for left, width in chart.incidents %}<rect class="incident" x="{{ left }}" y="0" width="{{ width }}" height="100"/>{% endfor %}
+          {% for top, _ in chart.y_ticks %}<line class="grid" x1="0" x2="100" y1="{{ top }}" y2="{{ top }}"/>{% endfor %}
+          {% if chart.p95 is not none %}<line class="p95" x1="0" x2="100" y1="{{ chart.p95 }}" y2="{{ chart.p95 }}"/>{% endif %}
+          {% if chart.p50 is not none %}<line class="p50" x1="0" x2="100" y1="{{ chart.p50 }}" y2="{{ chart.p50 }}"/>{% endif %}
+          {% for points in chart.lines %}<polyline class="series" points="{{ points }}"/>{% endfor %}
+          {% for left in chart.failures %}<rect class="failure" x="{{ left }}" y="96" width="{{ chart.bucket_width }}" height="4"/>{% endfor %}
+        </svg>
+      </div>
+      <figcaption class="legend">
+        <span><i class="key series"></i>Average</span>
+        <span><i class="key p50"></i>p50 {{ p50|ms }}</span>
+        <span><i class="key p95"></i>p95 {{ p95|ms }}</span>
+        <span><i class="key failure"></i>Failed check</span>
+        <span><i class="key incident"></i>Incident</span>
+      </figcaption>
+      {% else %}
+      <p class="empty">No passing checks in the last 24 hours.</p>
+      {% endif %}
+    </figure>
+  </section>
+
+  <section class="section" aria-labelledby="history-title">
+    <div class="section-head">
+      <h2 id="history-title">Availability</h2>
+      <span class="hint">Last 24 hours, {{ segment_minutes }} minutes per segment</span>
+    </div>
+    <div class="panel monitor">
+      <div class="bar" role="list" aria-label="{{ m.name }}, last 24 hours">
+        {%- for seg in m.history %}{{ ui.segment(seg, loop.last) }}{% endfor -%}
+      </div>
+      <div class="monitor-foot">
+        <span class="ago"><span class="wide">24 hours ago</span><span class="narrow">8 hours ago</span></span>
+        <span class="ago">now</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="failures-title">
+    <div class="section-head">
+      <h2 id="failures-title">Recent failures</h2>
+      <span class="hint">Repeats of the same error folded into one line</span>
+    </div>
+    {% if failures %}
+    <div class="panel table-wrap">
+      <table class="table">
+        <thead><tr><th>When</th><th>Checks</th><th class="grow">Error</th></tr></thead>
+        <tbody>
+          {% for f in failures %}
+          <tr>
+            <td class="nowrap">{{ ui.when(f.first) }}{% if f.count > 1 %}&ndash;{{ ui.when(f.last, "%H:%M" if f.first.date() == f.last.date() else "%b %d, %H:%M") }}{% endif %}</td>
+            <td class="num">{{ f.count }}</td>
+            <td><code class="error">{{ f.error }}</code></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="panel empty">No failed checks on record.</p>
+    {% endif %}
+  </section>
+
+  <section class="section" aria-labelledby="incidents-title">
+    <div class="section-head"><h2 id="incidents-title">Incidents</h2></div>
+    {% if incidents %}
+    <div class="panel table-wrap">
+      <table class="table">
+        <thead><tr><th>Started</th><th>Lasted</th><th class="grow">Cause</th></tr></thead>
+        <tbody>
+          {% for i in incidents %}
+          <tr>
+            <td class="nowrap">{{ ui.when(i.opened_at) }}</td>
+            <td class="nowrap">{% if i.resolved_at %}{{ i.lasted|duration }}{% else %}{{ ui.badge("outage") }} {{ i.lasted|duration }} so far{% endif %}</td>
+            <td>{{ i.cause }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="panel empty">No incidents for this monitor.</p>
+    {% endif %}
+  </section>
+{% endblock %}

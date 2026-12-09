@@ -1,5 +1,6 @@
 """Uptime, latency and incident summaries for the API and status page."""
 
+import statistics
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -227,3 +228,38 @@ def overview(summaries: list[Summary]) -> Overview:
         return Overview("unknown", "Waiting for the first checks", " ".join(parts))
     parts.insert(0, f"{checked} of {total} monitors passing their checks.")
     return Overview("operational", "All systems operational", " ".join(parts))
+
+
+def percentiles(values: list[float]) -> tuple[float, float] | None:
+    """p50 and p95."""
+    if not values:
+        return None
+    if len(values) == 1:
+        return values[0], values[0]
+    q = statistics.quantiles(values, n=100, method="inclusive")
+    return round(q[49], 1), round(q[94], 1)
+
+
+@dataclass
+class FailureRun:
+    error: str
+    first: datetime
+    last: datetime
+    count: int
+
+
+def failure_runs(
+    failures: list[tuple[datetime, str | None]], interval: timedelta
+) -> list[FailureRun]:
+    """Folds failed checks, newest first, into runs of the same error, so twenty "HTTP 503"s in a
+    row read as one line. A gap of more than 1.5 intervals between failures starts a new run."""
+    runs: list[FailureRun] = []
+    for at, error in failures:
+        at, error = utc(at), error or "Failed"
+        run = runs[-1] if runs else None
+        if run and run.error == error and run.first - at <= interval * 1.5:
+            run.first = at
+            run.count += 1
+        else:
+            runs.append(FailureRun(error, at, at, 1))
+    return runs
