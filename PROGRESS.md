@@ -35,3 +35,13 @@ really check them and they will fail.
 `docs/design/before/` holds the old page at 390, 1440 and 2560 px, light and dark, on the seeded
 data. Incidents in the seed come from running the generated results through
 `vigil.incidents.Tracker`, so they open and resolve exactly where the real engine would.
+
+### 2. References: done
+
+Seven screenshots in `docs/design/references/` with notes in its README: GitHub, a stock
+Atlassian Statuspage (Jira's; status.atlassian.com itself is a hub of product cards, not a
+status page), incident.io, Linear (incident.io-hosted, dark), Better Stack, Vercel, and a Grafana
+service dashboard on play.grafana.org for the detail view.
+
+Question for the owner: these are screenshots of other companies' pages. They are fine as design
+notes on a branch, but you may want to drop the PNGs (keep the README) before the repo is public.
