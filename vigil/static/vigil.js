@@ -51,6 +51,163 @@ function tickDurations() {
   }
 }
 
+// Live updates for the status page. The page is complete without this; it only keeps the
+// server-rendered rows current, in place.
+
+const POLL_MS = 30000;
+const LABELS = {
+  operational: "Operational",
+  degraded: "Degraded",
+  outage: "Down",
+  maintenance: "Paused",
+  unknown: "No data",
+};
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const pad = (n) => String(n).padStart(2, "0");
+const hm = (d) => `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+const day = (d) => `${MONTHS[d.getUTCMonth()]} ${pad(d.getUTCDate())}`;
+const pct = (v) => (v === null ? "–" : v === 100 ? "100%" : `${v.toFixed(2)}%`);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// Mirrors vigil.stats.overview.
+function overview(monitors) {
+  const named = (state) => monitors.filter((m) => m.state === state).map((m) => m.name);
+  const down = named("outage");
+  const failing = named("degraded");
+  const paused = named("maintenance");
+  const checked = monitors.length - paused.length - named("unknown").length;
+  const parts = [];
+  if (down.length) parts.push(`${down.length} of ${monitors.length} monitors down: ${down.join(", ")}.`);
+  if (failing.length) parts.push(`Failing checks: ${failing.join(", ")}.`);
+  if (paused.length) parts.push(`Paused: ${paused.join(", ")}.`);
+  if (down.length) {
+    return { state: "outage", headline: down.length === checked ? "Major outage" : "Partial outage", detail: parts.join(" ") };
+  }
+  if (failing.length) return { state: "degraded", headline: "Degraded service", detail: parts.join(" ") };
+  if (!checked) return { state: "unknown", headline: "Waiting for the first checks", detail: parts.join(" ") };
+  parts.unshift(`${checked} of ${monitors.length} monitors passing their checks.`);
+  return { state: "operational", headline: "All systems operational", detail: parts.join(" ") };
+}
+
+function setState(el, state) {
+  el.dataset.state = state;
+  const use = el.querySelector(":scope > svg use, :scope > .banner-head svg use");
+  if (use) use.setAttribute("href", `#i-${state}`);
+}
+
+function setBadge(badge, state) {
+  setState(badge, state);
+  badge.querySelector(".badge-text").textContent = LABELS[state];
+}
+
+function setSegment(el, seg) {
+  el.dataset.state = seg.state || "none";
+  const start = new Date(seg.start);
+  const lines = el.querySelectorAll(".tip > *");
+  lines[0].textContent = `${day(start)}, ${hm(start)}–${hm(new Date(seg.end))}`;
+  if (seg.checks) {
+    const failed = seg.failed ? `, ${seg.failed} failed` : "";
+    lines[1].textContent = `${pct(seg.uptime)} uptime · ${plural(seg.checks, "check")}${failed}`;
+  } else {
+    lines[1].textContent = seg.state ? "No check in this window; the previous one still applies" : "No checks";
+  }
+  lines[2].textContent = seg.incidents ? plural(seg.incidents, "incident") : "No incidents";
+}
+
+function updateMonitor(row, m) {
+  row.dataset.state = m.state;
+  setBadge(row.querySelector(".badge"), m.state);
+  row.querySelectorAll(".seg").forEach((el, i) => m.history[i] && setSegment(el, m.history[i]));
+  for (const dd of row.querySelectorAll("[data-uptime]")) dd.textContent = pct(m.uptime[dd.dataset.uptime]);
+  const error = row.querySelector(".monitor-error");
+  error.textContent = m.last_error || "";
+  error.hidden = !m.last_error;
+}
+
+function updateBanner(monitors) {
+  const banner = document.querySelector(".banner");
+  const o = overview(monitors);
+  setState(banner, o.state);
+  banner.querySelector("h1").textContent = o.headline;
+  banner.querySelector(".banner-detail").textContent = o.detail;
+  document.title = `${o.headline} · ${document.title.split(" · ").pop()}`;
+}
+
+function updateOpenIncidents(incidents) {
+  const section = document.querySelector(".ongoing");
+  const list = section.querySelector(".open-incidents");
+  const template = section.querySelector("template");
+  const items = incidents.map((i) => {
+    const item = template.content.firstElementChild.cloneNode(true);
+    const link = item.querySelector('[data-field="monitor"]');
+    link.textContent = i.monitor;
+    link.href = `/monitors/${encodeURIComponent(i.monitor)}`;
+    item.querySelector('[data-field="cause"]').textContent = i.cause;
+    const started = item.querySelector('[data-field="started"]');
+    started.dateTime = i.opened_at;
+    started.textContent = hm(new Date(i.opened_at));
+    item.querySelector("[data-since]").dataset.since = i.opened_at;
+    return item;
+  });
+  list.replaceChildren(...items);
+  section.querySelector("h2").textContent = incidents.length === 1 ? "Ongoing incident" : "Ongoing incidents";
+  section.hidden = !incidents.length;
+}
+
+function showAge() {
+  const el = document.querySelector("[data-updated]");
+  if (!el) return;
+  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(el.dateTime)) / 1000));
+  el.textContent = seconds < 60 ? `${seconds} s ago` : `${Math.floor(seconds / 60)} min ago`;
+}
+
+async function refresh() {
+  const [status, open] = await Promise.all(
+    ["/api/status", "/api/incidents?open=true"].map(async (url) => {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+      return res.json();
+    }),
+  );
+  const rows = new Map([...document.querySelectorAll(".monitor[data-name]")].map((r) => [r.dataset.name, r]));
+  for (const m of status) {
+    const row = rows.get(m.name);
+    if (row) updateMonitor(row, m);
+  }
+  updateBanner(status);
+  updateOpenIncidents(open);
+  tickDurations();
+  document.querySelector("[data-updated]").dateTime = new Date().toISOString();
+  showAge();
+}
+
+function setupLiveUpdates() {
+  if (!document.querySelector(".banner")) return;
+  let timer = null;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = document.hidden ? null : setTimeout(poll, POLL_MS);
+  };
+  const poll = async () => {
+    try {
+      await refresh();
+    } catch (err) {
+      // Leave the last good data up; the growing "updated ... ago" shows it's going stale.
+      console.warn("status refresh failed", err);
+    }
+    schedule();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) schedule();
+    else if (timer === null) poll();
+  });
+  schedule();
+  showAge();
+  setInterval(showAge, 1000);
+}
+
 setupThemeToggle();
 setupBarKeys();
 setInterval(tickDurations, 15000);
+setupLiveUpdates();

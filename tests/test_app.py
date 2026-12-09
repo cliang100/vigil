@@ -198,4 +198,4 @@ async def test_status_page_without_incidents_says_so(app, api):
     await seed(app, "db", [True])
     page = (await api.get("/")).text
     assert "No incidents in the last 7 days" in page
-    assert "Ongoing incident" not in page
+    assert 'aria-labelledby="ongoing-title" hidden>' in page

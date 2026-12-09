@@ -7,6 +7,17 @@
 
 {% block title %}{{ overview.headline if monitors else "No monitors" }} · {{ title }}{% endblock %}
 
+{% macro open_incident(i) -%}
+<li class="open-incident" data-state="outage">
+  <svg class="icon" aria-hidden="true"><use href="#i-outage"/></svg>
+  <div>
+    <p class="open-title"><a href="/monitors/{{ i.monitor|urlencode }}" data-field="monitor">{{ i.monitor }}</a> is down</p>
+    <p class="open-cause"><code data-field="cause">{{ i.cause }}</code></p>
+  </div>
+  <p class="open-since">Started <time datetime="{{ i.opened_at.isoformat() }}" data-field="started">{{ i.opened_at.strftime("%H:%M") }}</time> UTC<br><strong data-since="{{ i.opened_at.isoformat() }}">{{ i.lasted|duration }}</strong></p>
+</li>
+{%- endmacro %}
+
 {% block main %}
   {% if not monitors %}
   <section class="panel empty">
@@ -23,23 +34,13 @@
     <p class="banner-detail">{{ overview.detail }}</p>
   </section>
 
-  {% if open_incidents %}
-  <section class="section ongoing" aria-labelledby="ongoing-title">
+  <section class="section ongoing" aria-labelledby="ongoing-title"{% if not open_incidents %} hidden{% endif %}>
     <div class="section-head"><h2 id="ongoing-title">Ongoing incident{{ "s" if open_incidents|length != 1 }}</h2></div>
-    <ul class="open-incidents" data-open-incidents>
-      {% for i in open_incidents %}
-      <li class="open-incident" data-state="outage">
-        <svg class="icon" aria-hidden="true"><use href="#i-outage"/></svg>
-        <div>
-          <p class="open-title"><a href="/monitors/{{ i.monitor|urlencode }}">{{ i.monitor }}</a> is down</p>
-          <p class="open-cause"><code>{{ i.cause }}</code></p>
-        </div>
-        <p class="open-since">Started {{ ui.when(i.opened_at, "%H:%M") }} UTC<br><strong data-since="{{ i.opened_at.isoformat() }}">{{ i.lasted|duration }}</strong></p>
-      </li>
-      {% endfor %}
+    <ul class="open-incidents">
+      {% for i in open_incidents %}{{ open_incident(i) }}{% endfor %}
     </ul>
+    <template>{{ open_incident({"monitor": "", "cause": "", "opened_at": now, "lasted": now - now}) }}</template>
   </section>
-  {% endif %}
 
   <section class="section" aria-labelledby="monitors-title">
     <div class="section-head">

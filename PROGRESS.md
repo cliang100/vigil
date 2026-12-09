@@ -108,3 +108,27 @@ its incidents. Every monitor name on the status page links to it. Unknown names 
 - With no incidents in the whole window the list collapses to one empty-state line.
 - 7 days, not 14: 14 rows of mostly "No incidents" pushed everything else off the page. The
   per-monitor page lists that monitor's last 50 incidents for anyone who needs to go further back.
+
+### 7. Live updates: done
+
+- `vigil.js` polls `/api/status` and `/api/incidents?open=true` every 30 s and rewrites the
+  existing elements: row state and badge, the 90 segments and their tooltips, uptimes, the error
+  line, the banner, the page title and the pinned open incidents. Rows are never rebuilt, so
+  nothing jumps; the only height change allowed is the error line appearing or going away.
+- The header shows "Updated 12 s ago", ticking every second. A failed poll leaves the last good
+  data up and the age keeps growing, which is the honest signal that it's stale.
+- Polling stops while the tab is hidden and runs once immediately when it comes back.
+- Without JavaScript the page is the same server-rendered HTML, and a `<noscript>` meta refresh
+  reloads it every 60 s. The theme button is hidden without script, since it can't work.
+- Open incidents are rebuilt from a `<template>` the server renders with the same macro as the
+  real rows, so the markup exists once.
+- Not live: the incident history list and monitors added or removed after load. Both show up on
+  the next page load. Rebuilding the history client-side would mean a second copy of its markup
+  for something that changes a few times a week.
+- The banner logic exists twice, `stats.overview()` and `overview()` in `vigil.js`. Adding a
+  field to `/api/status` would have meant changing its top-level shape from a list to an object,
+  which the plan rules out.
+- `tests/test_browser.py` drives the real page in Chromium: in-place refresh, keyboard focus on
+  segments, the theme toggle surviving a reload, and the page with JavaScript off. It skips when
+  Playwright isn't installed, so CI (which doesn't install it) is unaffected. Locally:
+  `venv/bin/pip install playwright && venv/bin/playwright install chromium`.
