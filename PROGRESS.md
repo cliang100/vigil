@@ -173,3 +173,23 @@ light and dark. `docs/status-page.png` is now the 1440 px light status page.
   above taste. Known and left: the ongoing incident appears in the banner sentence, the pinned
   panel, its row and the history list. That's the Statuspage convention, and each copy answers
   a different question (what's wrong, since when, which monitor, what happened today).
+
+### 10. Wrap up: done
+
+README: new screenshot, the status page and monitor page described as they are now, the demo
+seed script, the browser tests and screenshot script, the updated `/api/status` description and
+file tree. The PR description has before/after screenshots.
+
+## Questions for the owner
+
+1. Branch name: the work is on `claude/eloquent-goldberg-yma83y` because this session couldn't
+   push `overnight/vigil-ui`.
+2. Reference screenshots of other companies' status pages are committed under
+   `docs/design/references/`. Drop the PNGs before making the repo public if that bothers you.
+3. The history bar is 24 hours, not 90 days, because checks are pruned after 30 days. If you want
+   a 90-day bar like GitHub's, the clean way is a small daily rollup table (checks, failures,
+   incident minutes per monitor per day) written by the pruning job, so the long view outlives
+   the raw checks.
+4. axe-core couldn't be downloaded in this session; run an accessibility audit once locally.
+5. The browser tests don't run in CI. Adding Playwright to the CI job would cost about a minute
+   per run; say if you want it.
