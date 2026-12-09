@@ -45,3 +45,12 @@ service dashboard on play.grafana.org for the detail view.
 
 Question for the owner: these are screenshots of other companies' pages. They are fine as design
 notes on a branch, but you may want to drop the PNGs (keep the README) before the repo is public.
+
+### 3. Style guide: done
+
+`docs/design/style-guide.md`: six color tokens per theme plus five status colors, all set once
+with `light-dark()`; contrast ratios were computed, not eyeballed (every text color is at least
+4.5:1 on both page and panel backgrounds in both themes). IBM Plex Sans and Mono (OFL, latin
+subset, five woff2 files, 100 KB total) are under `vigil/static/fonts/`, served by a new
+`/static` mount. Plex was picked over a system stack because the numbers need a tabular mono that
+looks the same on every OS, and over Inter because the plan bans it as a default.

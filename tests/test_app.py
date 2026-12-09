@@ -123,3 +123,8 @@ async def test_health_and_metrics(api):
     assert (await api.get("/healthz")).json() == {"ok": True}
     metrics = await api.get("/metrics")
     assert "vigil_open_incidents" in metrics.text
+
+
+async def test_fonts_are_served_locally(api):
+    font = await api.get("/static/fonts/ibm-plex-sans-latin-400-normal.woff2")
+    assert font.status_code == 200 and font.headers["content-type"] == "font/woff2"
