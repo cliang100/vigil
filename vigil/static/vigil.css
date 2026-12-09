@@ -81,7 +81,7 @@ h1, h2, p { margin: 0; }
 .banner-head .icon { width: 20px; height: 20px; }
 .banner h1 { font-size: var(--fs-lead); line-height: 24px; font-weight: 600; }
 .updated { margin-left: auto; color: var(--dim); font-size: var(--fs-small); }
-.updated time { font-size: inherit; }
+.updated time { font: inherit; }
 .banner-detail { padding: 12px 20px 14px; border-top: 1px solid color-mix(in srgb, var(--state) 25%, var(--line)); }
 
 .section { margin-top: 40px; }
@@ -109,6 +109,8 @@ h1, h2, p { margin: 0; }
   background: var(--state); border-radius: 2px;
   transition: background-color 150ms;
 }
+/* Muted so the few amber and red segments are what the eye lands on. */
+.seg[data-state="operational"] { background: color-mix(in srgb, var(--ok) 72%, var(--surface)); }
 .seg:hover, .seg:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); z-index: 2; }
 .tip {
   display: none; position: absolute; z-index: 3;
@@ -224,6 +226,11 @@ h1, h2, p { margin: 0; }
 .foot { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 48px; color: var(--dim); font-size: var(--fs-small); }
 .foot > :first-child { margin-right: auto; }
 
+@media (min-width: 1800px) {
+  .page { max-width: 1040px; }
+  body { font-size: 16px; }
+}
+
 @media (max-width: 600px) {
   .page { padding: 16px 16px 40px; }
   .monitor { padding: 14px 16px; }
@@ -255,6 +262,7 @@ h1, h2, p { margin: 0; }
   .stats dd { font-size: var(--fs-body); }
   .chart { padding: 16px 12px 12px 60px; }
   .plot { height: 180px; }
+  .x-label.minor { display: none; }
   .legend { margin-left: -48px; gap: 4px 14px; }
   .table th, .table td { padding: 10px 16px; }
 }

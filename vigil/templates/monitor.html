@@ -49,7 +49,7 @@
       {% if chart.lines %}
       <div class="plot" role="img" aria-label="Response time over the last 24 hours. p50 {{ p50|ms }}, p95 {{ p95|ms }}{% if chart.incidents %}, {{ chart.incidents|length }} incident{{ 's' if chart.incidents|length != 1 }} shaded{% endif %}.">
         {% for top, label in chart.y_ticks %}<span class="y-label" style="top: {{ top }}%">{{ label }}</span>{% endfor %}
-        {% for left, label in chart.x_ticks %}<span class="x-label" style="left: {{ left }}%">{{ label }}</span>{% endfor %}
+        {% for left, label in chart.x_ticks %}<span class="x-label{% if loop.index is even %} minor{% endif %}" style="left: {{ left }}%">{{ label }}</span>{% endfor %}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {% for left, width in chart.incidents %}<rect class="incident" x="{{ left }}" y="0" width="{{ width }}" height="100"/>{% endfor %}
           {% for top, _ in chart.y_ticks %}<line class="grid" x1="0" x2="100" y1="{{ top }}" y2="{{ top }}"/>{% endfor %}
@@ -123,7 +123,7 @@
           {% for i in incidents %}
           <tr>
             <td class="nowrap">{{ ui.when(i.opened_at) }}</td>
-            <td class="nowrap">{% if i.resolved_at %}{{ i.lasted|duration }}{% else %}{{ ui.badge("outage") }} {{ i.lasted|duration }} so far{% endif %}</td>
+            <td class="nowrap">{% if i.resolved_at %}{{ i.lasted|duration }}{% else %}<span class="badge" data-state="outage"><svg class="icon" aria-hidden="true"><use href="#i-outage"/></svg><span class="badge-text">Ongoing</span></span> <span data-since="{{ i.opened_at.isoformat() }}">{{ i.lasted|duration }}</span> so far{% endif %}</td>
             <td>{{ i.cause }}</td>
           </tr>
           {% endfor %}

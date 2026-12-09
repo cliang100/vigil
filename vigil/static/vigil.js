@@ -164,7 +164,7 @@ function showAge() {
   const el = document.querySelector("[data-updated]");
   if (!el) return;
   const seconds = Math.max(0, Math.round((Date.now() - Date.parse(el.dateTime)) / 1000));
-  setText(el, seconds < 60 ? `${seconds} s ago` : `${Math.floor(seconds / 60)} min ago`);
+  setText(el, seconds < 5 ? "just now" : seconds < 60 ? `${seconds} s ago` : `${Math.floor(seconds / 60)} min ago`);
 }
 
 async function refresh() {

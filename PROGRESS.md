@@ -154,3 +154,22 @@ its incidents. Every monitor name on the status page links to it. Unknown names 
 - Gap: I tried to run axe-core over both pages, but downloading it was blocked in this session,
   so there's no automated WCAG audit beyond the checks above. Worth running the axe browser
   extension once on your machine.
+
+### 9. Screenshot loop: done (three rounds)
+
+Final set in `docs/design/after/`: status page and two detail pages at 390, 1440 and 2560 px,
+light and dark. `docs/status-page.png` is now the 1440 px light status page.
+
+- Round 1: (1) 540 saturated green segments drowned out the few amber and red ones; operational
+  segments are now muted (72% mix with the panel, still 3:1 against it) the way GitHub's are, so
+  problems are what the eye lands on. (2) "Updated 0 s ago" in a monospace face looked broken;
+  it's now sans and says "just now" under 5 s. (3) Chart x-axis labels collided at 390 px;
+  every other one is hidden on phones.
+- Round 2: (1) the detail page's incident table put a "Down" badge in the "Lasted" column; it
+  now reads "Ongoing, 21m so far" like the status page, with a live duration. (2) At 2560 px the
+  920 px column looked lost; from 1800 px it grows to 1040 px with 16 px text (style guide
+  updated).
+- Round 3: compared against the references and the style guide, nothing left that I'd rank
+  above taste. Known and left: the ongoing incident appears in the banner sentence, the pinned
+  panel, its row and the history list. That's the Statuspage convention, and each copy answers
+  a different question (what's wrong, since when, which monitor, what happened today).

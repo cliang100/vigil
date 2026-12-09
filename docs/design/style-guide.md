@@ -63,8 +63,8 @@ requests.
 
 - Spacing steps of 4: `4 8 12 16 24 32 48`. Rows inside a panel get 16 px vertical padding, panels
   are 24 px apart, sections 48 px.
-- Content column: `max-width: 920px`, centered, 16 px side padding below 600 px. At 2560 px the
-  column stays the same; status pages are read, not filled.
+- Content column: `max-width: 920px`, centered, 16 px side padding below 600 px. From 1800 px it
+  grows to 1040 px with 16 px body text, and no further; status pages are read, not filled.
 - Radius: 6 px for panels and buttons, 2 px for bar segments, nothing rounder.
 - Borders, not shadows. One 1 px `--line` border per panel; rows inside it are split by hairlines.
 - History bar: 34 px tall on desktop, 28 px on phones, 2 px gap between segments.

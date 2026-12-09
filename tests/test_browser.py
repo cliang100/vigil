@@ -77,7 +77,7 @@ def test_refresh_updates_rows_in_place(page, base_url):
     assert page.locator(".open-incident").count() == 1
     assert page.locator(".ongoing h2").text_content() == "Ongoing incident"
     assert page.title().startswith("Partial outage")
-    assert page.locator("[data-updated]").text_content().endswith("s ago")
+    assert page.locator("[data-updated]").text_content() == "just now"
     # The error line is the only thing allowed to change the row's height.
     error_height = row.locator(".monitor-error").bounding_box()["height"]
     assert row.bounding_box()["height"] <= before + error_height + 10
