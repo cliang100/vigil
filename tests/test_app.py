@@ -1,11 +1,11 @@
 import re
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
 from sqlalchemy import select
 
-from vigil.app import Settings, create_app
+from vigil.app import Settings, by_day, create_app
 from vigil.config import Config, TcpMonitor
 from vigil.db import Check, Incident, Monitor, now
 
@@ -166,3 +166,36 @@ async def test_monitor_page_for_an_unknown_monitor_is_404(api):
     page = await api.get("/monitors/nope")
     assert page.status_code == 404
     assert "No monitor named" in page.text
+
+
+def test_by_day_lists_every_day_newest_first():
+    today = date(2026, 12, 9)
+    at = datetime(2026, 12, 8, 23, 59, tzinfo=UTC)
+    old = {"opened_at": datetime(2026, 11, 1, tzinfo=UTC)}
+    days = by_day([{"opened_at": at}, old], today, 3)
+    assert [d for d, _ in days] == [date(2026, 12, 9), date(2026, 12, 8), date(2026, 12, 7)]
+    assert [len(items) for _, items in days] == [0, 1, 0]
+
+
+async def test_status_page_pins_open_incidents_and_groups_history(app, api):
+    await seed(app, "db", [False, False, False], incident=True)
+    async with app.state.sessions() as s, s.begin():
+        s.add(
+            Incident(
+                monitor_id=1,
+                opened_at=now() - timedelta(days=2, minutes=30),
+                resolved_at=now() - timedelta(days=2),
+                cause="Connection refused",
+            )
+        )
+    page = (await api.get("/")).text
+    assert "Ongoing incident<" in page and "db</a> is down" in page
+    assert page.count("Resolved</span>") == 1 and "30m" in page
+    assert "No incidents</p>" in page  # the quiet days are listed too
+
+
+async def test_status_page_without_incidents_says_so(app, api):
+    await seed(app, "db", [True])
+    page = (await api.get("/")).text
+    assert "No incidents in the last 7 days" in page
+    assert "Ongoing incident" not in page

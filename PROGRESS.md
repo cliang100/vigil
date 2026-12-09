@@ -95,3 +95,16 @@ its incidents. Every monitor name on the status page links to it. Unknown names 
 - Recent failures fold repeats of the same error into one line ("HTTP 503, 23 checks,
   07:06-07:28") with `stats.failure_runs()`.
 - p50/p95 come from `statistics.quantiles`; no numpy.
+
+### 6. Incidents: done
+
+- Open incidents are pinned between the banner and the monitors, one tinted panel each, with
+  the monitor, cause, start time and a duration that `vigil.js` advances every 15 seconds
+  (`data-since`, same wording as `notify.duration`).
+- History lists the last 7 days, newest first, quiet days included as "No incidents" (the
+  Statuspage convention: an empty day is information too). Each incident shows Resolved or
+  Ongoing as icon and text, the monitor (linked), cause, time range and duration. Ongoing ones
+  also appear under their day so today never reads "No incidents" during an outage.
+- With no incidents in the whole window the list collapses to one empty-state line.
+- 7 days, not 14: 14 rows of mostly "No incidents" pushed everything else off the page. The
+  per-monitor page lists that monitor's last 50 incidents for anyone who needs to go further back.

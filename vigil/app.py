@@ -4,7 +4,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 import httpx
@@ -25,6 +25,7 @@ from vigil.scheduler import Scheduler, set_paused, sync_config
 from vigil.stats import HISTORY_WIDTH, failure_runs, overview, percentiles, summarize
 
 HERE = Path(__file__).parent
+HISTORY_DAYS = 7  # days of incident history on the status page, empty ones included
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
@@ -41,11 +42,13 @@ def ms(value: float | None) -> str:
 templates.env.filters.update(pct=pct, ms=ms, duration=duration)
 
 
-def by_day(incidents: list[dict]) -> list[tuple[date, list[dict]]]:
-    days: dict[date, list[dict]] = {}
+def by_day(incidents: list[dict], today: date, days: int) -> list[tuple[date, list[dict]]]:
+    """The last `days` days, newest first, each with the incidents that started on it."""
+    grouped: dict[date, list[dict]] = {today - timedelta(days=n): [] for n in range(days)}
     for i in incidents:
-        days.setdefault(i["opened_at"].date(), []).append(i)
-    return list(days.items())
+        if (day := grouped.get(i["opened_at"].date())) is not None:
+            day.append(i)
+    return list(grouped.items())
 
 
 @dataclass
@@ -113,7 +116,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return [await summarize(s, m) for m in monitors]
 
     async def incidents(
-        request: Request, open_only: bool, limit: int, monitor_id: int | None = None
+        request: Request,
+        open_only: bool,
+        limit: int,
+        monitor_id: int | None = None,
+        since: datetime | None = None,
     ):
         query = (
             select(Incident, Monitor.name)
@@ -125,6 +132,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             query = query.where(Incident.resolved_at.is_(None))
         if monitor_id is not None:
             query = query.where(Incident.monitor_id == monitor_id)
+        if since is not None:
+            query = query.where(Incident.opened_at >= since)
         async with request.app.state.sessions() as s:
             rows = (await s.execute(query)).all()
         return [
@@ -141,10 +150,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/", response_class=HTMLResponse)
     async def status_page(request: Request):
         monitors = await summaries(request)
-        ongoing = await incidents(request, open_only=True, limit=500)
-        resolved = [i for i in await incidents(request, False, 50) if i["resolved_at"]]
         t = now()
-        for i in ongoing + resolved:
+        ongoing = await incidents(request, open_only=True, limit=500)
+        since = datetime.combine(t.date() - timedelta(days=HISTORY_DAYS - 1), time(), UTC)
+        recent = await incidents(request, False, 500, since=since)
+        for i in ongoing + recent:
             i["lasted"] = (i["resolved_at"] or t) - i["opened_at"]
         return templates.TemplateResponse(
             request,
@@ -156,7 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "overview": overview(monitors),
                 "segment_minutes": int(HISTORY_WIDTH.total_seconds() // 60),
                 "open_incidents": ongoing,
-                "history": by_day(resolved),
+                "history": by_day(recent, t.date(), HISTORY_DAYS),
             },
         )
 

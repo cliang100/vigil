@@ -23,6 +23,24 @@
     <p class="banner-detail">{{ overview.detail }}</p>
   </section>
 
+  {% if open_incidents %}
+  <section class="section ongoing" aria-labelledby="ongoing-title">
+    <div class="section-head"><h2 id="ongoing-title">Ongoing incident{{ "s" if open_incidents|length != 1 }}</h2></div>
+    <ul class="open-incidents" data-open-incidents>
+      {% for i in open_incidents %}
+      <li class="open-incident" data-state="outage">
+        <svg class="icon" aria-hidden="true"><use href="#i-outage"/></svg>
+        <div>
+          <p class="open-title"><a href="/monitors/{{ i.monitor|urlencode }}">{{ i.monitor }}</a> is down</p>
+          <p class="open-cause"><code>{{ i.cause }}</code></p>
+        </div>
+        <p class="open-since">Started {{ ui.when(i.opened_at, "%H:%M") }} UTC<br><strong data-since="{{ i.opened_at.isoformat() }}">{{ i.lasted|duration }}</strong></p>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   <section class="section" aria-labelledby="monitors-title">
     <div class="section-head">
       <h2 id="monitors-title">Monitors</h2>
@@ -55,26 +73,37 @@
   </section>
   {% endif %}
 
-  <section class="section" aria-labelledby="incidents-title">
+  <section class="section" aria-labelledby="history-title">
     <div class="section-head">
-      <h2 id="incidents-title">Incidents</h2>
+      <h2 id="history-title">Incident history</h2>
+      <span class="hint">Last {{ history|length }} days</span>
     </div>
-    {% if open_incidents or history %}
-    <div class="panel">
-      <table class="incidents">
-        <thead><tr><th>Monitor</th><th>Cause</th><th>Started</th><th>Lasted</th></tr></thead>
-        <tbody>
-          {% for i in open_incidents %}
-          <tr><td>{{ i.monitor }}</td><td>{{ i.cause }}</td><td>{{ ui.when(i.opened_at) }}</td><td>Ongoing ({{ i.lasted|duration }})</td></tr>
+    {% if history|sum(attribute="1", start=[]) %}
+    <ol class="panel days">
+      {% for day, items in history %}
+      <li class="day">
+        <h3>{{ day.strftime("%a, %b %d") }}</h3>
+        {% if items %}
+        <ul class="day-incidents">
+          {% for i in items %}
+          <li class="incident-line">
+            {% if i.resolved_at %}<span class="badge" data-state="operational"><svg class="icon" aria-hidden="true"><use href="#i-operational"/></svg><span class="badge-text">Resolved</span></span>
+            {%- else %}<span class="badge" data-state="outage"><svg class="icon" aria-hidden="true"><use href="#i-outage"/></svg><span class="badge-text">Ongoing</span></span>{% endif %}
+            <span class="incident-what"><a href="/monitors/{{ i.monitor|urlencode }}">{{ i.monitor }}</a> <code>{{ i.cause }}</code></span>
+            <span class="incident-when">
+              {{ ui.when(i.opened_at, "%H:%M") }}&ndash;{% if i.resolved_at %}{{ ui.when(i.resolved_at, "%H:%M" if i.resolved_at.date() == day else "%b %d, %H:%M") }} &middot; {{ i.lasted|duration }}{% else %}now &middot; <span data-since="{{ i.opened_at.isoformat() }}">{{ i.lasted|duration }}</span>{% endif %}
+            </span>
+          </li>
           {% endfor %}
-          {% for day, items in history %}{% for i in items %}
-          <tr><td>{{ i.monitor }}</td><td>{{ i.cause }}</td><td>{{ ui.when(i.opened_at) }}</td><td>{{ i.lasted|duration }}</td></tr>
-          {% endfor %}{% endfor %}
-        </tbody>
-      </table>
-    </div>
+        </ul>
+        {% else %}
+        <p class="quiet">No incidents</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
     {% else %}
-    <p class="panel empty">No incidents recorded.</p>
+    <p class="panel empty">No incidents in the last {{ history|length }} days.</p>
     {% endif %}
   </section>
 {% endblock %}

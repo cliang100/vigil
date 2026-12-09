@@ -37,5 +37,20 @@ function setupBarKeys() {
   });
 }
 
+// Same wording as vigil.notify.duration on the server.
+function duration(ms) {
+  const minutes = Math.floor(ms / 60000);
+  if (minutes < 1) return "under a minute";
+  const hours = Math.floor(minutes / 60);
+  return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+function tickDurations() {
+  for (const el of document.querySelectorAll("[data-since]")) {
+    el.textContent = duration(Date.now() - Date.parse(el.dataset.since));
+  }
+}
+
 setupThemeToggle();
 setupBarKeys();
+setInterval(tickDurations, 15000);
