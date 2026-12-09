@@ -28,7 +28,7 @@
   <section class="banner" data-state="{{ overview.state }}" aria-labelledby="headline">
     <div class="banner-head">
       <svg class="icon" aria-hidden="true"><use href="#i-{{ overview.state }}"/></svg>
-      <h1 id="headline">{{ overview.headline }}</h1>
+      <h1 id="headline" aria-live="polite">{{ overview.headline }}</h1>
       <span class="updated">Updated <time datetime="{{ now.isoformat() }}" data-updated>{{ now.strftime("%H:%M:%S") }} UTC</time></span>
     </div>
     <p class="banner-detail">{{ overview.detail }}</p>

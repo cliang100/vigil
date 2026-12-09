@@ -112,3 +112,11 @@ def test_page_works_without_javascript(browser, base_url):
     assert page.locator(".banner h1").text_content() == "Partial outage"
     assert not page.locator(".theme").is_visible()
     page.close()
+
+
+@pytest.mark.parametrize("path", ["/", "/monitors/Payments%20webhook", "/monitors/Checkout%20API"])
+def test_no_sideways_scrolling_on_a_phone(browser, base_url, path):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.goto(base_url + path)
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    page.close()

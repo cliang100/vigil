@@ -6,7 +6,7 @@ function setupThemeToggle() {
   const button = document.querySelector(".theme");
   if (!button) return;
   const root = document.documentElement;
-  const show = () => { button.textContent = `Theme: ${root.dataset.theme || "auto"}`; };
+  const show = () => { setText(button, `Theme: ${root.dataset.theme || "auto"}`); };
   button.addEventListener("click", () => {
     const next = THEMES[(THEMES.indexOf(root.dataset.theme || "auto") + 1) % THEMES.length];
     if (next === "auto") delete root.dataset.theme;
@@ -47,7 +47,7 @@ function duration(ms) {
 
 function tickDurations() {
   for (const el of document.querySelectorAll("[data-since]")) {
-    el.textContent = duration(Date.now() - Date.parse(el.dataset.since));
+    setText(el, duration(Date.now() - Date.parse(el.dataset.since)));
   }
 }
 
@@ -90,6 +90,11 @@ function overview(monitors) {
   return { state: "operational", headline: "All systems operational", detail: parts.join(" ") };
 }
 
+// Writes only on change, so an unchanged poll touches nothing and the live region stays quiet.
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
 function setState(el, state) {
   el.dataset.state = state;
   const use = el.querySelector(":scope > svg use, :scope > .banner-head svg use");
@@ -98,30 +103,30 @@ function setState(el, state) {
 
 function setBadge(badge, state) {
   setState(badge, state);
-  badge.querySelector(".badge-text").textContent = LABELS[state];
+  setText(badge.querySelector(".badge-text"), LABELS[state]);
 }
 
 function setSegment(el, seg) {
   el.dataset.state = seg.state || "none";
   const start = new Date(seg.start);
   const lines = el.querySelectorAll(".tip > *");
-  lines[0].textContent = `${day(start)}, ${hm(start)}–${hm(new Date(seg.end))}`;
+  setText(lines[0], `${day(start)}, ${hm(start)}–${hm(new Date(seg.end))}`);
   if (seg.checks) {
     const failed = seg.failed ? `, ${seg.failed} failed` : "";
-    lines[1].textContent = `${pct(seg.uptime)} uptime · ${plural(seg.checks, "check")}${failed}`;
+    setText(lines[1], `${pct(seg.uptime)} uptime · ${plural(seg.checks, "check")}${failed}`);
   } else {
-    lines[1].textContent = seg.state ? "No check in this window; the previous one still applies" : "No checks";
+    setText(lines[1], seg.state ? "No check in this window; the previous one still applies" : "No checks");
   }
-  lines[2].textContent = seg.incidents ? plural(seg.incidents, "incident") : "No incidents";
+  setText(lines[2], seg.incidents ? plural(seg.incidents, "incident") : "No incidents");
 }
 
 function updateMonitor(row, m) {
   row.dataset.state = m.state;
   setBadge(row.querySelector(".badge"), m.state);
   row.querySelectorAll(".seg").forEach((el, i) => m.history[i] && setSegment(el, m.history[i]));
-  for (const dd of row.querySelectorAll("[data-uptime]")) dd.textContent = pct(m.uptime[dd.dataset.uptime]);
+  for (const dd of row.querySelectorAll("[data-uptime]")) setText(dd, pct(m.uptime[dd.dataset.uptime]));
   const error = row.querySelector(".monitor-error");
-  error.textContent = m.last_error || "";
+  setText(error, m.last_error || "");
   error.hidden = !m.last_error;
 }
 
@@ -129,8 +134,8 @@ function updateBanner(monitors) {
   const banner = document.querySelector(".banner");
   const o = overview(monitors);
   setState(banner, o.state);
-  banner.querySelector("h1").textContent = o.headline;
-  banner.querySelector(".banner-detail").textContent = o.detail;
+  setText(banner.querySelector("h1"), o.headline);
+  setText(banner.querySelector(".banner-detail"), o.detail);
   document.title = `${o.headline} · ${document.title.split(" · ").pop()}`;
 }
 
@@ -141,17 +146,17 @@ function updateOpenIncidents(incidents) {
   const items = incidents.map((i) => {
     const item = template.content.firstElementChild.cloneNode(true);
     const link = item.querySelector('[data-field="monitor"]');
-    link.textContent = i.monitor;
+    setText(link, i.monitor);
     link.href = `/monitors/${encodeURIComponent(i.monitor)}`;
-    item.querySelector('[data-field="cause"]').textContent = i.cause;
+    setText(item.querySelector('[data-field="cause"]'), i.cause);
     const started = item.querySelector('[data-field="started"]');
     started.dateTime = i.opened_at;
-    started.textContent = hm(new Date(i.opened_at));
+    setText(started, hm(new Date(i.opened_at)));
     item.querySelector("[data-since]").dataset.since = i.opened_at;
     return item;
   });
   list.replaceChildren(...items);
-  section.querySelector("h2").textContent = incidents.length === 1 ? "Ongoing incident" : "Ongoing incidents";
+  setText(section.querySelector("h2"), incidents.length === 1 ? "Ongoing incident" : "Ongoing incidents");
   section.hidden = !incidents.length;
 }
 
@@ -159,7 +164,7 @@ function showAge() {
   const el = document.querySelector("[data-updated]");
   if (!el) return;
   const seconds = Math.max(0, Math.round((Date.now() - Date.parse(el.dateTime)) / 1000));
-  el.textContent = seconds < 60 ? `${seconds} s ago` : `${Math.floor(seconds / 60)} min ago`;
+  setText(el, seconds < 60 ? `${seconds} s ago` : `${Math.floor(seconds / 60)} min ago`);
 }
 
 async function refresh() {

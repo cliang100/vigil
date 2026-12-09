@@ -132,3 +132,25 @@ its incidents. Every monitor name on the status page links to it. Unknown names 
   segments, the theme toggle surviving a reload, and the page with JavaScript off. It skips when
   Playwright isn't installed, so CI (which doesn't install it) is unaffected. Locally:
   `venv/bin/pip install playwright && venv/bin/playwright install chromium`.
+
+### 8. Accessibility and polish: done, with one gap
+
+- Contrast was computed for every text color on every background it sits on, in both themes,
+  including the tinted banner, callout and open-incident backgrounds: body text is at least 11:1,
+  dim text at least 5.1:1, links at least 4.9:1, state-colored text (badges, error lines) at least
+  4.8:1. Status segments and icons are at least 4.8:1 against the panel (3:1 needed). The one
+  exception is the "no data" gray (1.6:1), which marks an absence and is always explained in
+  words in the tooltip.
+- Focus: a 2 px link-colored `:focus-visible` ring everywhere; bar segments get a ring offset by
+  the panel color so it shows against any status color. Tab order is theme button, monitor links,
+  one stop per bar.
+- The banner headline is a polite live region, and the script only writes text that actually
+  changed, so screen readers hear "Partial outage" when it happens and nothing on quiet polls.
+- `prefers-reduced-motion` turns off the only transitions (segment color changes).
+- Titles say the state: "Partial outage · Acme status", "Checkout API: Down · Acme status".
+  SVG favicon in `vigil/static/favicon.svg`.
+- 390 px: no sideways scrolling on the status page or detail pages (checked in
+  `tests/test_browser.py`); long targets truncate with an ellipsis, errors wrap.
+- Gap: I tried to run axe-core over both pages, but downloading it was blocked in this session,
+  so there's no automated WCAG audit beyond the checks above. Worth running the axe browser
+  extension once on your machine.
