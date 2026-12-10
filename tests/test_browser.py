@@ -104,7 +104,8 @@ def test_theme_toggle_is_remembered(page, base_url):
     page.reload()
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     assert page.locator(".theme").get_attribute("aria-label") == "Switch to light mode"
-    assert page.locator(".theme .sun").is_visible() and not page.locator(".theme .moon").is_visible()
+    assert page.locator(".theme .sun").is_visible()
+    assert not page.locator(".theme .moon").is_visible()
 
 
 def test_page_works_without_javascript(browser, base_url):
