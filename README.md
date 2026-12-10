@@ -63,7 +63,7 @@ git clone <this repo> vigil && cd vigil
 sh deploy/setup.sh   # installs Docker, names the host <ip>.sslip.io, starts everything
 ```
 
-To update later: `git pull && sudo docker compose -f docker-compose.yml -f deploy/compose.prod.yml up -d --build`.
+After that it updates itself: a cron job runs `deploy/update.sh` every 5 minutes, which pulls new commits on main and rebuilds (log in `~/vigil-update.log`).
 
 ## Configuration
 
