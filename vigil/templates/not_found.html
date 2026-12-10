@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Not found · {{ title }}{% endblock %}
+
+{% block main %}
+  <nav class="crumbs"><a href="/">&larr; All monitors</a></nav>
+  <section class="panel empty">
+    <h1>No monitor named &ldquo;{{ name }}&rdquo;</h1>
+    <p>It may have been renamed or removed from the config.</p>
+  </section>
+{% endblock %}

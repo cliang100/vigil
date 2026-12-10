@@ -9,7 +9,8 @@ A self-hosted uptime and incident monitor you can point at anything: websites, A
 - **Check types:** HTTP(S) (status code, expected text in the body, custom method and headers), TCP connect (databases, caches, mail, game servers...), and TLS certificate validity and expiry.
 - **Incidents, not noise:** an incident opens only after `fail_after` failures in a row and resolves after `recover_after` passes, so a single dropped packet doesn't page anyone.
 - **Alerts** on open and resolve to Slack, Discord, or a generic JSON webhook. A broken channel is logged and never stops the checks.
-- **Status page** with a 24-hour bar per monitor, latency trend, 24h / 7d / 30d uptime and incident history. Light and dark mode, no JavaScript.
+- **Status page** with an overall banner, one row per monitor (state as icon and text, 24h / 7d / 30d uptime, a 90-segment bar of the last 24 hours with a tooltip per segment), open incidents pinned at the top and a week of incident history. It updates itself every 30 seconds without reloading, works with JavaScript off, follows the OS light or dark theme (with a toggle), and makes no third-party requests.
+- **Monitor page** at `/monitors/{name}` for the engineer on call: a response-time chart with p50 and p95, incidents shaded and failed checks marked, recent failures with repeated errors folded together, and the monitor's incidents.
 - **API** to read status, checks and incidents, and to add, pause, resume or delete monitors at runtime (behind an API key).
 - **Prometheus metrics** at `/metrics`, with an optional Prometheus and Grafana stack and a provisioned dashboard.
 - **Postgres in production, SQLite for a quick start.** Check history is pruned after 30 days.
@@ -39,6 +40,30 @@ Without Docker (uses SQLite):
 python -m venv venv && venv/bin/pip install -r requirements.txt
 VIGIL_CONFIG=monitors.example.yaml venv/bin/uvicorn vigil.app:create_app --factory
 ```
+
+### Demo data
+
+To see the status page with a week of history (two resolved incidents, one open, a slow spell)
+without waiting for real checks:
+
+```bash
+venv/bin/python scripts/seed_demo.py demo.db --serve
+```
+
+That recreates `demo.db` and serves it on http://localhost:8000 with the scheduler off, so the
+made-up hosts are never checked. The data is relative to when the script ran; re-run it before a
+demo.
+
+## Deploying
+
+One small VM is enough (the author runs it on a Google Cloud e2-micro). `deploy/compose.prod.yml` adds Caddy in front for automatic HTTPS and keeps Vigil and Postgres off the internet; `deploy/monitors.yaml` is the deployed monitor list. On a fresh Debian VM with ports 80 and 443 open:
+
+```bash
+git clone <this repo> vigil && cd vigil
+sh deploy/setup.sh   # installs Docker, names the host <ip>.sslip.io, starts everything
+```
+
+To update later: `git pull && sudo docker compose -f docker-compose.yml -f deploy/compose.prod.yml up -d --build`.
 
 ## Configuration
 
@@ -97,7 +122,8 @@ Environment variables:
 | Method and path | Auth | |
 | --- | --- | --- |
 | `GET /` | | Status page |
-| `GET /api/status` | | Every monitor: up/down, latency, uptime, last error, 24h bar |
+| `GET /monitors/{name}` | | Monitor page: response time, failures, incidents |
+| `GET /api/status` | | Every monitor: state, latency, uptime, last error, 24h history in 16-minute segments |
 | `GET /api/incidents?open=true&limit=50` | | Incidents, newest first |
 | `GET /api/monitors/{name}/checks?limit=100` | | Recent check results |
 | `POST /api/monitors` | key | Add a monitor (same fields as the YAML) |
@@ -152,6 +178,18 @@ TEST_DATABASE_URL=postgresql+asyncpg://postgres:pass@localhost/postgres venv/bin
 venv/bin/ruff check . && venv/bin/ruff format --check .
 ```
 
+`tests/test_browser.py` drives the status page in Chromium (live updates, keyboard navigation,
+theme toggle, no JavaScript, phone width). It's skipped unless Playwright is installed, which is
+kept out of the requirements files:
+
+```bash
+venv/bin/pip install playwright && venv/bin/playwright install chromium
+venv/bin/pytest tests/test_browser.py
+venv/bin/python scripts/screenshots.py docs/design/after http://localhost:8000/
+```
+
+Design notes, references and before/after screenshots are in [`docs/design/`](docs/design/style-guide.md).
+
 CI runs lint, the test suite on both SQLite and Postgres, and a Docker build on every push.
 
 ```
@@ -161,9 +199,15 @@ vigil/
   incidents.py  when results open or resolve an incident
   scheduler.py  per-monitor loops, recording, alerts, pruning, config sync
   notify.py     Slack, Discord and webhook alerts
-  stats.py      uptime, latency and the 24h bar
-  app.py        FastAPI app: status page, API, metrics
+  stats.py      uptime, the 24h history, banner text, percentiles, failure runs
+  chart.py      geometry for the response-time chart
+  app.py        FastAPI app: status and monitor pages, API, metrics
   db.py         SQLAlchemy models
+  templates/    Jinja templates
+  static/       CSS, the page script, favicon and self-hosted IBM Plex fonts
+scripts/
+  seed_demo.py    a week of demo data, optionally served
+  screenshots.py  page screenshots at several widths and both themes
 ```
 
 ## Limitations

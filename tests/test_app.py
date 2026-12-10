@@ -1,10 +1,11 @@
-from datetime import timedelta
+import re
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
 from sqlalchemy import select
 
-from vigil.app import Settings, create_app
+from vigil.app import Settings, by_day, create_app
 from vigil.config import Config, TcpMonitor
 from vigil.db import Check, Incident, Monitor, now
 
@@ -65,12 +66,17 @@ async def test_status_page_and_json_show_uptime_and_incidents(app, api):
     assert page.status_code == 200
     assert "Acme status" in page.text and "1 of 1 monitors down" in page.text
     assert "Ongoing" in page.text
+    assert page.text.count('class="seg"') == 90
+    assert 'href="/monitors/db"' in page.text
+    assert '<span class="badge-text">Down</span>' in page.text
 
     [db] = (await api.get("/api/status")).json()
     assert db["target"] == "db.test:5432"
     assert db["uptime"]["24h"] == 75.0
     assert db["up"] is False and db["last_error"] == "Connection failed"
     assert len(db["bar"]) == 48
+    assert db["state"] == "outage"
+    assert len(db["history"]) == 90 and db["history"][-1]["state"] == "outage"
     # The four checks all land in the last slot or two; one failed, so it isn't all green.
     assert {"partial", "down"} & set(db["bar"])
 
@@ -123,3 +129,73 @@ async def test_health_and_metrics(api):
     assert (await api.get("/healthz")).json() == {"ok": True}
     metrics = await api.get("/metrics")
     assert "vigil_open_incidents" in metrics.text
+
+
+async def test_status_page_makes_no_third_party_requests(app, api):
+    await seed(app, "db", [True])
+    page = (await api.get("/")).text
+    assert re.findall(r'(?:src|href)="(?:https?:)?//', page) == []
+
+
+async def test_fonts_are_served_locally(api):
+    font = await api.get("/static/fonts/ibm-plex-sans-latin-400-normal.woff2")
+    assert font.status_code == 200 and font.headers["content-type"] == "font/woff2"
+
+
+async def test_monitor_page_shows_latency_failures_and_incidents(app, api):
+    await seed(app, "db", [True, True, False, False, False], incident=True)
+    page = await api.get("/monitors/db")
+    assert page.status_code == 200
+    assert "<h1>db</h1>" in page.text
+    assert "TCP db.test:5432" in page.text
+    assert 'class="series"' in page.text  # the latency line
+    assert "p50 20.5 ms" in page.text  # the passing checks took 20 and 21 ms
+    # Three failures in a row with the same error fold into one line.
+    assert '<td class="num">3</td>' in page.text
+    assert "Connection failed" in page.text and "so far" in page.text
+
+
+async def test_monitor_page_for_a_new_monitor_has_empty_states(api):
+    page = await api.get("/monitors/db")
+    assert page.status_code == 200
+    assert "No passing checks in the last 24 hours" in page.text
+    assert "No failed checks on record" in page.text
+
+
+async def test_monitor_page_for_an_unknown_monitor_is_404(api):
+    page = await api.get("/monitors/nope")
+    assert page.status_code == 404
+    assert "No monitor named" in page.text
+
+
+def test_by_day_lists_every_day_newest_first():
+    today = date(2026, 12, 9)
+    at = datetime(2026, 12, 8, 23, 59, tzinfo=UTC)
+    old = {"opened_at": datetime(2026, 11, 1, tzinfo=UTC)}
+    days = by_day([{"opened_at": at}, old], today, 3)
+    assert [d for d, _ in days] == [date(2026, 12, 9), date(2026, 12, 8), date(2026, 12, 7)]
+    assert [len(items) for _, items in days] == [0, 1, 0]
+
+
+async def test_status_page_pins_open_incidents_and_groups_history(app, api):
+    await seed(app, "db", [False, False, False], incident=True)
+    async with app.state.sessions() as s, s.begin():
+        s.add(
+            Incident(
+                monitor_id=1,
+                opened_at=now() - timedelta(days=2, minutes=30),
+                resolved_at=now() - timedelta(days=2),
+                cause="Connection refused",
+            )
+        )
+    page = (await api.get("/")).text
+    assert "Ongoing incident<" in page and "db</a> is down" in page
+    assert page.count("Resolved</span>") == 1 and "30m" in page
+    assert "No incidents</p>" in page  # the quiet days are listed too
+
+
+async def test_status_page_without_incidents_says_so(app, api):
+    await seed(app, "db", [True])
+    page = (await api.get("/")).text
+    assert "No incidents in the last 7 days" in page
+    assert 'aria-labelledby="ongoing-title" hidden>' in page
