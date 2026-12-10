@@ -54,6 +54,17 @@ That recreates `demo.db` and serves it on http://localhost:8000 with the schedul
 made-up hosts are never checked. The data is relative to when the script ran; re-run it before a
 demo.
 
+## Deploying
+
+One small VM is enough (the author runs it on a Google Cloud e2-micro). `deploy/compose.prod.yml` adds Caddy in front for automatic HTTPS and keeps Vigil and Postgres off the internet; `deploy/monitors.yaml` is the deployed monitor list. On a fresh Debian VM with ports 80 and 443 open:
+
+```bash
+git clone <this repo> vigil && cd vigil
+sh deploy/setup.sh   # installs Docker, names the host <ip>.sslip.io, starts everything
+```
+
+To update later: `git pull && sudo docker compose -f docker-compose.yml -f deploy/compose.prod.yml up -d --build`.
+
 ## Configuration
 
 ```yaml
