@@ -1,0 +1,23 @@
+# What the deployed Vigil watches: the projects on the portfolio site, and itself.
+# Names match the portfolio's data-monitor attributes, which read /api/status.
+monitors:
+  - name: StockSync
+    type: http
+    url: https://stocksync-api-qicw.onrender.com/actuator/health
+    contains: '"status":"UP"'
+    timeout: 30                  # Render's free tier can take ~30 s to wake from sleep
+    fail_after: 3
+
+  - name: StockSync site
+    type: http
+    url: https://stocksync-cl.netlify.app
+    contains: StockSync
+
+  - name: LoL Death Map
+    type: http
+    url: https://lol-deathmap.netlify.app
+    contains: LoL Death Map
+
+  - name: Vigil
+    type: http
+    url: http://localhost:8000/healthz
