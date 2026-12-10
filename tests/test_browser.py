@@ -98,11 +98,13 @@ def test_segment_tooltip_on_keyboard_focus(page, base_url):
 
 def test_theme_toggle_is_remembered(page, base_url):
     page.goto(base_url)
+    page.emulate_media(color_scheme="light")
     page.click(".theme")
-    assert page.evaluate("document.documentElement.dataset.theme") == "light"
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     page.reload()
-    assert page.evaluate("document.documentElement.dataset.theme") == "light"
-    assert page.locator(".theme").text_content() == "Theme: light"
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    assert page.locator(".theme").get_attribute("aria-label") == "Switch to light mode"
+    assert page.locator(".theme .sun").is_visible() and not page.locator(".theme .moon").is_visible()
 
 
 def test_page_works_without_javascript(browser, base_url):
