@@ -17,5 +17,6 @@ sudo docker compose -f docker-compose.yml -f deploy/compose.prod.yml up -d --bui
 
 # Pull and redeploy new commits on main every 5 minutes; flock skips a run while a build is still going.
 job="*/5 * * * * flock -n /tmp/vigil-update.lock sh $PWD/deploy/update.sh >> $HOME/vigil-update.log 2>&1"
-(crontab -l 2>/dev/null | grep -v deploy/update.sh; echo "$job") | crontab -
+# grep exits 1 when there is no crontab yet; without "|| true", set -e would drop the echo and install an empty one.
+{ crontab -l 2>/dev/null | grep -v deploy/update.sh || true; echo "$job"; } | crontab -
 echo "Vigil will be at https://$(echo "$ip" | tr . -).sslip.io in a minute or two."
