@@ -18,6 +18,11 @@ monitors:
     url: https://lol-deathmap.netlify.app
     contains: LoL Death Map
 
+  - name: Dodge King
+    type: http
+    url: https://dodge-king.netlify.app
+    contains: Dodge King
+
   - name: Vigil
     type: http
     url: http://localhost:8000/healthz
