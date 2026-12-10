@@ -13,4 +13,8 @@ ip=$(curl -fsS -H Metadata-Flavor:Google \
 echo "DOMAIN=$(echo "$ip" | tr . -).sslip.io" > .env
 
 sudo docker compose -f docker-compose.yml -f deploy/compose.prod.yml up -d --build
+
+# Pull and redeploy new commits on main every 5 minutes; flock skips a run while a build is still going.
+job="*/5 * * * * flock -n /tmp/vigil-update.lock sh $PWD/deploy/update.sh >> $HOME/vigil-update.log 2>&1"
+(crontab -l 2>/dev/null | grep -v deploy/update.sh; echo "$job") | crontab -
 echo "Vigil will be at https://$(echo "$ip" | tr . -).sslip.io in a minute or two."
