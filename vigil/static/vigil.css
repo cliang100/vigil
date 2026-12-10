@@ -57,11 +57,13 @@ h1, h2, p { margin: 0; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .site { color: var(--text); font-size: var(--fs-title); font-weight: 600; line-height: 28px; text-decoration: none; }
 .theme {
-  font: inherit; font-size: var(--fs-small); color: var(--dim);
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 4px 10px; cursor: pointer;
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  color: var(--dim); background: var(--surface); border: 1px solid var(--line); border-radius: 50%; cursor: pointer;
 }
 .theme:hover { color: var(--text); }
+.theme svg { width: 18px; height: 18px; }
+/* Shows what a click switches to: the moon in light mode, the sun in dark mode. */
+.theme[data-mode="light"] .sun, .theme[data-mode="dark"] .moon { display: none; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .empty { padding: 24px; color: var(--dim); }

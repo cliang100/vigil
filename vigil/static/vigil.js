@@ -1,22 +1,24 @@
 "use strict";
 
-const THEMES = ["auto", "light", "dark"];
-
+// Sun/moon toggle: follows the system until clicked, then remembers the choice.
 function setupThemeToggle() {
   const button = document.querySelector(".theme");
   if (!button) return;
   const root = document.documentElement;
-  const show = () => { setText(button, `Theme: ${root.dataset.theme || "auto"}`); };
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const current = () => root.dataset.theme || (system.matches ? "dark" : "light");
+  const show = () => {
+    const theme = current();
+    button.dataset.mode = theme;
+    button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  };
   button.addEventListener("click", () => {
-    const next = THEMES[(THEMES.indexOf(root.dataset.theme || "auto") + 1) % THEMES.length];
-    if (next === "auto") delete root.dataset.theme;
-    else root.dataset.theme = next;
-    try {
-      if (next === "auto") localStorage.removeItem("vigil-theme");
-      else localStorage.setItem("vigil-theme", next);
-    } catch {}
+    const next = current() === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+    try { localStorage.setItem("vigil-theme", next); } catch {}
     show();
   });
+  system.addEventListener("change", show);
   show();
   button.hidden = false;
 }
